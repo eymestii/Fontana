@@ -1,0 +1,22 @@
+# Compilación de Rust
+target/
+
+# Respaldos de rustfmt
+**/*.rs.bk
+
+# Grabaciones y archivos multimedia
+*.mp4
+*.mkv
+*.webm
+*.opus
+
+# Editores y sistema
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Variables de entorno y logs
+.env
+*.log
