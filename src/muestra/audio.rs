@@ -8,8 +8,8 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use eframe::egui;
 
 use crate::{
-    codifica::{CodificaAudio, CodificadorAac, CodificadorAudio},
-    envia::{CodecAudio, Dato},
+    codifica::{CodificaAudio, CodificadorAudio},
+    envia::Dato,
     fuente::{self, Contenido, Muestra},
     normaliza,
 };
@@ -98,14 +98,10 @@ pub struct SesionAudio {
 impl SesionAudio {
     pub fn iniciar(
         indice: usize,
-        codec: CodecAudio,
         emisor: SyncSender<Dato>,
         inicio: Instant,
     ) -> Result<Self, String> {
-        let mut codificador: Box<dyn CodificaAudio + Send> = match codec {
-            CodecAudio::Opus => Box::new(CodificadorAudio::nuevo(128_000)?),
-            CodecAudio::Aac => Box::new(CodificadorAac::nuevo(128_000)?),
-        };
+        let mut codificador = CodificadorAudio::nuevo(128_000)?;
 
         let (tx, rx) = tokio::sync::mpsc::channel::<Muestra>(64);
 

@@ -10,20 +10,7 @@ pub struct Publicador {
 
 impl Publicador {
     pub fn nuevo(destino: &Destino, codec: Codec, ancho: u32, alto: u32) -> Resultado<Self> {
-        if matches!(destino, Destino::Rtmp(_)) && codec != Codec::H264 {
-            return Err("RTMP: usa H.264".into());
-        }
-        if matches!(destino, Destino::Srt(_)) && codec == Codec::Av1 {
-            return Err("SRT (MPEG-TS): usa H.264 o HEVC".into());
-        }
-        let empaquetador = Empaquetador::nuevo(
-            destino.url(),
-            destino.formato(),
-            codec,
-            destino.audio(),
-            ancho,
-            alto,
-        )?;
+        let empaquetador = Empaquetador::nuevo(destino.url(), codec, ancho, alto)?;
         Ok(Self { empaquetador })
     }
 

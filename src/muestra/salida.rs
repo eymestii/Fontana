@@ -14,13 +14,14 @@ pub struct SesionSalida {
 
 impl SesionSalida {
     pub fn iniciar(
-        destino: &Destino,
+        ruta: &str,
         codec: Codec,
         ancho: u32,
         alto: u32,
         receptor: Receiver<Dato>,
     ) -> Result<Self, String> {
-        let mut publicador = Publicador::nuevo(destino, codec, ancho, alto)?;
+        let destino = Destino::desde(ruta);
+        let mut publicador = Publicador::nuevo(&destino, codec, ancho, alto)?;
 
         let hilo = thread::Builder::new()
             .name("escritor".into())

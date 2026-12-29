@@ -2,19 +2,16 @@ use std::ptr;
 
 use ffmpeg_next::{self as ffmpeg, codec, ffi, format, packet, Packet, Rational};
 
-use super::tipos::CodecAudio;
 use crate::codifica::{Codec, Resultado};
 
 const MICROS: Rational = Rational(1, 1_000_000);
 pub const PISTA_VIDEO: usize = 0;
 pub const PISTA_AUDIO: usize = 1;
 const PRE_SKIP: u16 = 312;
-const AAC_CONFIG: [u8; 2] = [0x11, 0x90];
 
 pub struct Empaquetador {
     salida: format::context::Output,
     codec: Codec,
-    audio: CodecAudio,
     ancho: u32,
     alto: u32,
     abierto: bool,
@@ -44,20 +41,16 @@ unsafe fn poner_extradata(par: *mut ffi::AVCodecParameters, datos: &[u8]) -> Res
 
 impl Empaquetador {
     pub fn nuevo(
-        url: &str,
-        formato: &str,
+        ruta: &str,
         codec: Codec,
-        audio: CodecAudio,
         ancho: u32,
         alto: u32,
     ) -> Resultado<Self> {
         ffmpeg::init().map_err(|e| e.to_string())?;
-        format::network::init();
-        let salida = format::output_as(&url, formato).map_err(|e| format!("{url}: {e}"))?;
+        let salida = format::output_as(&ruta, "matroska").map_err(|e| format!("{ruta}: {e}"))?;
         Ok(Self {
             salida,
             codec,
-            audio,
             ancho,
             alto,
             abierto: false,
@@ -89,29 +82,17 @@ impl Empaquetador {
 
             let mut a = self
                 .salida
-                .add_stream(match self.audio {
-                    CodecAudio::Opus => codec::Id::OPUS,
-                    CodecAudio::Aac => codec::Id::AAC,
-                })
+                .add_stream(codec::Id::OPUS)
                 .map_err(|e| e.to_string())?;
             let st = a.as_mut_ptr();
             (*st).time_base = MICROS.into();
             let par = (*st).codecpar;
             (*par).codec_type = ffi::AVMediaType::AVMEDIA_TYPE_AUDIO;
+            (*par).codec_id = ffi::AVCodecID::AV_CODEC_ID_OPUS;
             (*par).sample_rate = 48_000;
+            (*par).initial_padding = i32::from(PRE_SKIP);
             ffi::av_channel_layout_default(&mut (*par).ch_layout, 2);
-            match self.audio {
-                CodecAudio::Opus => {
-                    (*par).codec_id = ffi::AVCodecID::AV_CODEC_ID_OPUS;
-                    (*par).initial_padding = i32::from(PRE_SKIP);
-                    poner_extradata(par, &opus_head())?;
-                }
-                CodecAudio::Aac => {
-                    (*par).codec_id = ffi::AVCodecID::AV_CODEC_ID_AAC;
-                    (*par).frame_size = 1024;
-                    poner_extradata(par, &AAC_CONFIG)?;
-                }
-            }
+            poner_extradata(par, &opus_head())?;
         }
         self.salida.write_header().map_err(|e| e.to_string())?;
         self.abierto = true;
@@ -136,7 +117,7 @@ impl Empaquetador {
 
     pub fn cerrar(mut self) -> Resultado<()> {
         if !self.abierto {
-            return Err("no llegó ningún keyframe: no se envió nada".into());
+            return Err("no llegó ningún keyframe: no se grabó nada".into());
         }
         self.salida.write_trailer().map_err(|e| e.to_string())
     }
